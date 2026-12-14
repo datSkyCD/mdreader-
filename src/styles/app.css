@@ -76,17 +76,25 @@ body {
 
 .progress {
   position: fixed;
-  inset: 0 0 auto;
-  height: 2px;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  height: 3px;
   z-index: 80;
-  background: transparent;
+  background: color-mix(in oklab, var(--rule) 55%, transparent);
   pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.app:has(.prose:not(:empty)) .progress {
+  opacity: 1;
 }
 
 .progress__bar {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--accent), color-mix(in oklab, var(--accent), var(--paper) 45%));
+  background: var(--accent);
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform 90ms linear;
@@ -99,7 +107,7 @@ body {
    one, stands in the middle. */
 .toolbar {
   position: fixed;
-  top: max(0.5rem, env(safe-area-inset-top));
+  top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
   left: 0;
   right: 0;
   z-index: 60;
@@ -410,7 +418,7 @@ body {
   top: max(4.6rem, calc(env(safe-area-inset-top) + 4.6rem));
   bottom: 4.2rem;
   left: var(--gutter);
-  width: 15.5rem;
+  width: min(19rem, calc(100vw - 2 * var(--gutter)));
   /* The outline stays above the scrim, so it can still be read and used
      while a panel is open. */
   z-index: 56;
@@ -1562,7 +1570,7 @@ kbd {
   }
 
   .toolbar {
-    top: max(0.5rem, env(safe-area-inset-top));
+    top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
     gap: 0.4rem;
     padding: 0.3rem 0.7rem;
     /* The documents that are open are a row of their own under the buttons:
@@ -1919,4 +1927,285 @@ kbd {
     grid-template-columns: minmax(3.5rem, 6rem) minmax(0, 1fr);
     gap: 0.1rem 0.8rem;
   }
+}
+
+/* -------------------------------------------------- outline & bookmarks -- */
+
+.outline__tabs {
+  margin-top: 0;
+}
+
+.outline__tab-bookmarks {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.outline__badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--ink) 12%, transparent);
+  font-size: 0.65rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.segmented__option[data-active='true'] .outline__badge {
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+
+.bookmarks {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 0.6rem;
+}
+
+.bookmarks__export {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-right: 0.35rem;
+}
+
+.bookmarks__telegram {
+  flex: 1;
+  justify-content: center;
+  padding: 0.42rem 0.75rem;
+  font-size: 0.76rem;
+}
+
+.bookmarks__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-right: 0.35rem;
+  scrollbar-width: thin;
+}
+
+.bookmark-card {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  overflow: hidden;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.bookmark-card:hover {
+  border-color: var(--rule-strong);
+}
+
+.bookmark-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.6rem 0.65rem 0.45rem;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bookmark-card__quote {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--accent);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.bookmark-card__comment {
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.bookmark-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.15rem 0.35rem 0.25rem 0.65rem;
+  border-top: 1px solid color-mix(in oklab, var(--rule) 65%, transparent);
+}
+
+.bookmark-card__pos {
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+
+.bookmark-card__actions {
+  display: flex;
+  gap: 0.1rem;
+}
+
+/* ----------------------------------------------------- selection bubble -- */
+
+.workspace__bubble {
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  pointer-events: none;
+}
+
+.selection-bubble {
+  position: fixed;
+  left: var(--bubble-left, 50%);
+  top: var(--bubble-top, 50%);
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem;
+  background: var(--paper-panel);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-lift);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  animation: about-in var(--duration-fast) var(--ease-out) both;
+}
+
+.selection-bubble--docked {
+  top: auto;
+  left: 50%;
+  bottom: max(3.6rem, calc(env(safe-area-inset-bottom) + 3.6rem));
+}
+
+.selection-bubble__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.42rem 0.82rem;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--duration-fast) var(--ease-out),
+    filter var(--duration-fast) var(--ease-out);
+}
+
+.selection-bubble__btn:hover {
+  background: color-mix(in oklab, var(--ink) 8%, transparent);
+}
+
+.selection-bubble__btn--primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.selection-bubble__btn--primary:hover {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+/* ------------------------------------------------------- bookmark modal -- */
+
+.bookmark-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  padding: 1.5rem;
+}
+
+.bookmark-modal__scrim {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--paper-sunken) 62%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: fade-in var(--duration-base) var(--ease-out) both;
+}
+
+.bookmark-modal__card {
+  position: relative;
+  width: min(28rem, 100%);
+  padding: 1.4rem 1.4rem 1.2rem;
+  background: var(--paper-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  animation: about-in var(--duration-base) var(--ease-out) both;
+}
+
+.bookmark-modal__close {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+}
+
+.bookmark-modal__title {
+  margin: 0 2rem 0.85rem 0;
+  font-family: var(--font-body);
+  font-size: 1.2rem;
+  font-weight: 550;
+}
+
+.bookmark-modal__quote {
+  margin: 0 0 0.85rem;
+  padding: 0.35rem 0.75rem;
+  border-left: 2px solid var(--accent);
+  background: color-mix(in oklab, var(--paper-sunken) 45%, transparent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  max-height: 6.5rem;
+  overflow-y: auto;
+}
+
+.bookmark-modal__input {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+
+.bookmark-modal__input:focus {
+  border-color: var(--accent);
+}
+
+.bookmark-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.bookmark-modal__save {
+  padding: 0.45rem 0.95rem;
+  font-size: 0.82rem;
 }

@@ -1,0 +1,83 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  NODE_VERSION: '22'
+
+jobs:
+  android-apk:
+    name: Build Signed Android 15 APK (ARM64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: android-apk-arm64
+
+      - name: Install Android SDK & NDK
+        run: |
+          sdkmanager "platform-tools" "platforms;android-37.0" \
+            "build-tools;37.0.0" "ndk;27.0.12077973" "ndk;27.1.12297006"
+
+      - run: npm ci
+
+      - name: Prepare Android project
+        run: |
+          npx tauri android init --ci
+          python3 tools/android-app-icon.py
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Generate personal signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/personal-release.jks" \
+            -storetype PKCS12 \
+            -alias mdreader \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass mdreader-personal \
+            -keypass mdreader-personal \
+            -dname "CN=MDReader Personal, O=Personal, C=US"
+          python3 tools/android-signing.py \
+            --keystore "$RUNNER_TEMP/personal-release.jks" \
+            --password mdreader-personal \
+            --alias mdreader \
+            --key-password mdreader-personal
+
+      - name: Build Android 15 APK
+        run: npx tauri android build --apk --target aarch64
+
+      - name: Upload ready-to-install APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: mdreader-android15-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 30

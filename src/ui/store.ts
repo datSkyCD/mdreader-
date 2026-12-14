@@ -6,6 +6,7 @@
  * which keeps the flow of information one-directional and easy to follow.
  */
 
+import type { Bookmark } from '../core/bookmarks.ts';
 import type { ReaderSettings } from '../core/settings.ts';
 import { getSettings } from '../core/settings-store.ts';
 import type { RenderedDocument } from '../core/markdown.ts';
@@ -40,9 +41,10 @@ export interface AppState {
   recents: RecentFile[];
   panels: PanelState;
   search: SearchState;
+  bookmarks: Bookmark[];
 }
 
-export type AppEvent = 'document' | 'settings' | 'recents' | 'panels' | 'search';
+export type AppEvent = 'document' | 'settings' | 'recents' | 'panels' | 'search' | 'bookmarks';
 
 type Handler = (event: AppEvent) => void;
 
@@ -55,6 +57,7 @@ export const state: AppState = {
   recents: [],
   panels: { outline: false, settings: false, search: false },
   search: { query: '', hits: [], index: 0 },
+  bookmarks: [],
 };
 
 /** The document being read, if there is one. */

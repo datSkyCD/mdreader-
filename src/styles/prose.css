@@ -98,6 +98,11 @@
   animation: heading-flash 1.5s var(--ease-out);
 }
 
+.prose__bookmark--flash {
+  border-radius: 4px;
+  animation: heading-flash 1.6s var(--ease-out);
+}
+
 @keyframes heading-flash {
   0%,
   100% {

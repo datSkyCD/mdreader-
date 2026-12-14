@@ -12,6 +12,7 @@ import { icon } from './icons.ts';
 export interface StatusBar {
   element: HTMLElement;
   render(document: ReaderDocument | null, rendered: RenderedDocument | null): void;
+  setProgress(percent: number): void;
 }
 
 export interface StatusBarOptions {
@@ -45,12 +46,23 @@ export function createStatusBar(options: StatusBarOptions): StatusBar {
   ]);
 
   let currentPath: string | null = null;
+  let baseMetaText = '';
+  let currentPercent = 0;
+
+  function syncMeta(): void {
+    if (!baseMetaText) {
+      meta.textContent = '';
+      return;
+    }
+    meta.textContent = `${baseMetaText} · ${currentPercent}%`;
+  }
 
   function render(document: ReaderDocument | null, rendered: RenderedDocument | null): void {
     currentPath = document?.path ?? null;
 
     if (!document || !rendered) {
       name.textContent = '';
+      baseMetaText = '';
       meta.textContent = '';
       reveal.hidden = true;
       element.hidden = true;
@@ -64,8 +76,16 @@ export function createStatusBar(options: StatusBarOptions): StatusBar {
 
     const words = `${rendered.wordCount.toLocaleString()} words`;
     const minutes = `${rendered.readingMinutes} min read`;
-    meta.textContent = rendered.wordCount === 0 ? minutes : `${words} · ${minutes}`;
+    baseMetaText = rendered.wordCount === 0 ? minutes : `${words} · ${minutes}`;
+    syncMeta();
   }
 
-  return { element, render };
+  function setProgress(percent: number): void {
+    const clamped = Math.min(100, Math.max(0, Math.round(percent)));
+    if (clamped === currentPercent) return;
+    currentPercent = clamped;
+    syncMeta();
+  }
+
+  return { element, render, setProgress };
 }

@@ -17,6 +17,7 @@ export interface Shell {
   settingsHost: HTMLElement;
   searchHost: HTMLElement;
   statusHost: HTMLElement;
+  bubbleHost: HTMLElement;
   welcomeHost: HTMLElement;
   toastHost: HTMLElement;
   menuHost: HTMLElement;
@@ -111,6 +112,7 @@ export function createShell(): Shell {
   const settingsHost = h('div', { class: 'workspace__settings' });
   const searchHost = h('div', { class: 'workspace__search' });
   const statusHost = h('div', { class: 'workspace__status' });
+  const bubbleHost = h('div', { class: 'workspace__bubble' });
   const welcomeHost = h('div', { class: 'workspace__welcome' });
   const menuHost = h('div', { class: 'workspace__menu' });
 
@@ -151,6 +153,7 @@ export function createShell(): Shell {
     searchHost,
     settingsLayer,
     statusHost,
+    bubbleHost,
     menuHost,
     scrim,
     toastHost,
@@ -164,6 +167,7 @@ export function createShell(): Shell {
     settingsHost,
     searchHost,
     statusHost,
+    bubbleHost,
     welcomeHost,
     menuHost,
     tabHost,

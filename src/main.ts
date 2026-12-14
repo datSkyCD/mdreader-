@@ -9,6 +9,16 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
 
 import { applyAppearance } from './core/appearance.ts';
+import {
+  addBookmark,
+  documentBookmarkKey,
+  findBookmarkTarget,
+  formatBookmarksExport,
+  listBookmarks,
+  removeBookmark,
+  updateBookmarkComment,
+  type Bookmark,
+} from './core/bookmarks.ts';
 import { renderMarkdown } from './core/markdown.ts';
 import { clearMatches, findMatches, focusHit } from './core/search.ts';
 import { resolveTheme, applyTheme, watchSystemTheme } from './core/theme.ts';
@@ -26,6 +36,7 @@ import {
   type ReaderDocument,
 } from './platform/documents.ts';
 import { watchForDroppedFiles } from './platform/drag-drop.ts';
+import { copyToClipboard, exportBookmarksToTelegram } from './platform/export.ts';
 import { watchForPastedText } from './platform/paste.ts';
 import { clearRecents, listRecents, rememberDocument, type RecentFile } from './platform/recents.ts';
 import {
@@ -37,10 +48,12 @@ import {
   isUri,
 } from './platform/runtime.ts';
 import { createAboutModal } from './ui/about-modal.ts';
+import { createBookmarkModal } from './ui/bookmark-modal.ts';
 import { createMetadataModal } from './ui/metadata-modal.ts';
 import { createOutlinePanel } from './ui/outline-panel.ts';
 import { createRecentMenu } from './ui/recent-menu.ts';
 import { createSearchBar } from './ui/search-bar.ts';
+import { createSelectionBubble } from './ui/selection-bubble.ts';
 import { createSettingsPanel } from './ui/settings-panel.ts';
 import { createShell } from './ui/shell.ts';
 import { createStatusBar } from './ui/status-bar.ts';
@@ -80,14 +93,119 @@ document.addEventListener('pointerdown', (event) => {
 
 // ---------------------------------------------------------------- panels ---
 
-const outlinePanel = createOutlinePanel((entry) => {
-  const target = shell.content.querySelector(`#${CSS.escape(entry.id)}`);
-  if (!(target instanceof HTMLElement)) return;
+function jumpToBookmark(bookmark: Bookmark): void {
+  const target = findBookmarkTarget(shell.content, bookmark);
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.remove('prose__bookmark--flash');
+    void target.offsetWidth;
+    target.classList.add('prose__bookmark--flash');
+  } else if (scroller) {
+    const scrollable = scroller.scrollHeight - scroller.clientHeight;
+    scroller.scrollTo({ top: scrollable * bookmark.scrollRatio, behavior: 'smooth' });
+  }
 
-  target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  target.classList.remove('prose__heading--flash');
-  void target.offsetWidth;
-  target.classList.add('prose__heading--flash');
+  if (window.innerWidth < 900) toggleOutline(false);
+}
+
+function currentDocTitle(): string {
+  const current = activeDocument();
+  if (!current) return 'Document';
+  return current.rendered.title || fileNameOf(current.document.name);
+}
+
+const bookmarkModal = createBookmarkModal();
+
+const outlinePanel = createOutlinePanel({
+  onSelectHeading: (entry) => {
+    const target = shell.content.querySelector(`#${CSS.escape(entry.id)}`);
+    if (!(target instanceof HTMLElement)) return;
+
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target.classList.remove('prose__heading--flash');
+    void target.offsetWidth;
+    target.classList.add('prose__heading--flash');
+    if (window.innerWidth < 900) toggleOutline(false);
+  },
+  onSelectBookmark: (bookmark) => jumpToBookmark(bookmark),
+  onEditBookmark: (bookmark) => {
+    bookmarkModal.open({
+      mode: 'edit',
+      quote: bookmark.quote,
+      comment: bookmark.comment,
+      onSave: (comment) => {
+        const list = updateBookmarkComment(bookmark.docKey, bookmark.id, comment);
+        setState({ bookmarks: list }, 'bookmarks');
+        toast.show('Comment updated.');
+      },
+    });
+  },
+  onDeleteBookmark: (bookmark) => {
+    const list = removeBookmark(bookmark.docKey, bookmark.id);
+    setState({ bookmarks: list }, 'bookmarks');
+    toast.show('Bookmark removed.');
+  },
+  onExportTelegram: () => {
+    if (state.bookmarks.length === 0) return;
+    void exportBookmarksToTelegram(currentDocTitle(), state.bookmarks).then((result) => {
+      if (result === 'opened') {
+        toast.show('Opening Telegram (also copied to clipboard).');
+      } else if (result === 'copied-too-long') {
+        toast.show('Too long for one link — copied all bookmarks! Paste in Telegram.');
+      } else {
+        toast.show('Copied all bookmarks to clipboard.');
+      }
+    });
+  },
+  onCopyBookmarks: () => {
+    if (state.bookmarks.length === 0) return;
+    const { full } = formatBookmarksExport(currentDocTitle(), state.bookmarks);
+    void copyToClipboard(full).then((ok) => {
+      toast.show(ok ? 'Copied all bookmarks.' : 'Could not copy to clipboard.', ok ? 'info' : 'error');
+    });
+  },
+});
+
+const selectionBubble = createSelectionBubble({
+  content: shell.content,
+  scroller,
+  onQuickBookmark: (selection) => {
+    const current = activeDocument();
+    if (!current) return;
+    const docKey = documentBookmarkKey(current.document);
+    const { list } = addBookmark({
+      docKey,
+      docName: current.document.name,
+      quote: selection.quote,
+      comment: '',
+      textOffset: selection.textOffset,
+      scrollRatio: selection.scrollRatio,
+    });
+    setState({ bookmarks: list }, 'bookmarks');
+    toast.show('Bookmarked.');
+  },
+  onCommentBookmark: (selection) => {
+    const current = activeDocument();
+    if (!current) return;
+    const docKey = documentBookmarkKey(current.document);
+    bookmarkModal.open({
+      mode: 'create',
+      quote: selection.quote,
+      comment: '',
+      onSave: (comment) => {
+        const { list } = addBookmark({
+          docKey,
+          docName: current.document.name,
+          quote: selection.quote,
+          comment,
+          textOffset: selection.textOffset,
+          scrollRatio: selection.scrollRatio,
+        });
+        setState({ bookmarks: list }, 'bookmarks');
+        toast.show(comment.trim() ? 'Bookmark & comment saved.' : 'Bookmarked.');
+      },
+    });
+  },
 });
 
 const settingsPanel = createSettingsPanel({
@@ -139,11 +257,13 @@ shell.outlineHost.append(outlinePanel.element);
 shell.settingsHost.append(settingsPanel.element);
 shell.searchHost.append(searchBar.element);
 shell.statusHost.append(statusBar.element);
+shell.bubbleHost.append(selectionBubble.element);
 shell.welcomeHost.append(welcome.element);
 shell.menuHost.append(recentMenu.element);
 shell.tabHost.append(tabStrip.element);
 shell.root.append(aboutModal.element);
 shell.root.append(metadataModal.element);
+shell.root.append(bookmarkModal.element);
 
 // ----------------------------------------------------------------- theme ---
 
@@ -358,6 +478,7 @@ async function watchForSystemDocuments(): Promise<void> {
 
 on('document', () => {
   const current = activeDocument();
+  selectionBubble.hide();
 
   // The close button belongs to the document, so it only appears with one.
   shell.closeButton.hidden = !current;
@@ -381,7 +502,8 @@ on('document', () => {
     shell.content.replaceChildren();
     shell.welcomeHost.hidden = false;
     document.title = 'Simple MD Reader';
-    outlinePanel.render([]);
+    outlinePanel.renderOutline([]);
+    setState({ bookmarks: [] }, 'bookmarks');
     statusBar.render(null, null);
     metadataModal.close();
     return;
@@ -399,9 +521,16 @@ on('document', () => {
     (child as HTMLElement).style.setProperty('--block-index', String(index));
   });
 
-  outlinePanel.render(current.rendered.outline);
+  outlinePanel.renderOutline(current.rendered.outline);
+  const docKey = documentBookmarkKey(current.document);
+  setState({ bookmarks: listBookmarks(docKey) }, 'bookmarks');
+  if (scroller) scroller.scrollTop = 0;
   statusBar.render(current.document, current.rendered);
   updateProgress();
+});
+
+on('bookmarks', () => {
+  outlinePanel.renderBookmarks(state.bookmarks);
 });
 
 on('recents', () => {
@@ -588,8 +717,9 @@ function updateProgress(): void {
   if (!scroller) return;
 
   const scrollable = scroller.scrollHeight - scroller.clientHeight;
-  const ratio = scrollable <= 0 ? 0 : scroller.scrollTop / scrollable;
-  shell.progressBar.style.transform = `scaleX(${Math.min(1, Math.max(0, ratio))})`;
+  const ratio = scrollable <= 0 ? 0 : Math.min(1, Math.max(0, scroller.scrollTop / scrollable));
+  shell.progressBar.style.transform = `scaleX(${ratio})`;
+  statusBar.setProgress(Math.round(ratio * 100));
 }
 
 shell.root.addEventListener('scroll', updateProgress, true);
@@ -637,7 +767,8 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.key === 'Escape') {
-    if (aboutModal.isOpen) aboutModal.close();
+    if (bookmarkModal.isOpen) bookmarkModal.close();
+    else if (aboutModal.isOpen) aboutModal.close();
     else if (recentMenu.isOpen) recentMenu.close();
     else if (state.panels.search) toggleSearch(false);
     else if (state.panels.settings) toggleSettings(false);
